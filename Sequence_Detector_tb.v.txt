@@ -1,0 +1,49 @@
+`timescale 1ns / 1ps
+
+module Sequence_Detector_tb;
+
+    reg  clock;
+    reg  reset;
+    reg  data_in;
+    wire sequence_detected;
+
+    // Instantiate the Sequence_Detector module
+    Sequence_Detector uut (
+        .clock(clock),
+        .reset(reset),
+        .data_in(data_in),
+        .sequence_detected(sequence_detected)
+    );
+
+    // 10ns clock period
+    initial begin
+        clock = 0;
+        forever #5 clock = ~clock;
+    end
+
+    // Apply test sequence: 110101101 (plus trailing 1 for overlapping check)
+    reg [9:0] test_stream = 10'b1101011011;
+    integer i;
+
+    initial begin
+        $dumpfile("sequence_detector.vcd");
+        $dumpvars(0, Sequence_Detector_tb);
+        $monitor("Time=%0t | reset=%b | data_in=%b | state=%b | sequence_detected=%b",
+                 $time, reset, data_in, uut.current_state, sequence_detected);
+
+        reset   = 1;
+        data_in = 0;
+        repeat (2) @(negedge clock);
+        reset = 0;
+
+        // Shift bits MSB-first: 1 -> 1 -> 0 -> 1 -> 0 -> 1 -> 1 (detect) -> 0 -> 1 -> 1 (detect)
+        for (i = 9; i >= 0; i = i - 1) begin
+            @(negedge clock);
+            data_in = test_stream[i];
+        end
+
+        repeat (2) @(negedge clock);
+        $finish;
+    end
+
+endmodule
